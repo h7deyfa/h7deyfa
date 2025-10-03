@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Proxy Simulator — Educational Demo</title>
+  <meta name="description" content="A safe, educational proxy simulator for demos and school projects. This is non-functional and does not forward traffic." />
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#60a5fa; --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#071024 0%, #07192b 100%);color:#e6eef8;min-height:100vh;padding:28px;}
+    header{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .layout{display:grid;grid-template-columns:360px 1fr;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(3,8,23,0.6)}
+    .controls label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], select, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:var(--glass);color:inherit}
+    .row{display:flex;gap:8px}
+    button{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:#04263a;font-weight:600;cursor:pointer}
+    button:disabled{opacity:0.5;cursor:default}
+    .small{font-size:12px;color:var(--muted)}
+    .output-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+    pre{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:8px;overflow:auto;margin:0;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;font-size:13px}
+    .explain{font-size:13px;line-height:1.45;color:var(--muted);margin-top:12px}
+    .status{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(96,165,250,0.12);color:var(--accent);font-weight:600}
+    .steps{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+    .step{padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);font-size:13px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    .badge{background:rgba(255,255,255,0.03);padding:6px 10px;border-radius:999px;font-weight:600}
+    @media (max-width:880px){.layout{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="badge">Proxy Simulator</div>
+    <div>
+      <h1>Proxy Simulator — educational demo</h1>
+      <div class="small">Simulates a proxy request flow. No real proxying; safe for demos & school projects.</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left controls -->
+    <div class="card controls">
+      <label for="url">Enter URL (for demo only)</label>
+      <input id="url" type="text" value="https://example.com/resource" />
+      
+      <div style="height:10px"></div>
+
+      <label for="latency">Simulated latency (ms)</label>
+      <input id="latency" type="range" min="0" max="3000" value="600" />
+      <div class="small">Latency: <span id="latencyVal">600</span> ms</div>
+
+      <div style="height:10px"></div>
+
+      <label for="status">Response status code</label>
+      <select id="status">
+        <option value="200">200 — OK</option>
+        <option value="301">301 — Moved Permanently</option>
+        <option value="403">403 — Forbidden</option>
+        <option value="404">404 — Not Found</option>
+        <option value="500">500 — Internal Server Error</option>
+      </select>
+
+      <div style="height:12px"></div>
+
+      <div class="row">
+        <button id="fetchBtn">Fetch via proxy</button>
+        <button id="resetBtn" style="background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)">Reset</button>
+      </div>
+
+      <div class="explain">
+        <strong>What this is:</strong> a visual, simulated proxy flow. It shows how the client -> proxy -> origin request/response might appear, and explains each step. It does <em>not</em> forward traffic or bypass restrictions.
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="small">Use this in presentations: show request headers, proxy processing, and final response. Safe & local only.</div>
+    </div>
+
+    <!-- Right main -->
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Live simulation</strong> <span class="small" style="margin-left:10px">Press <kbd>Fetch via proxy</kbd></span></div>
+          <div><span class="small">Current status:</span> <span id="currentStatus" class="status">idle</span></div>
+        </div>
+
+        <div class="output-grid">
+          <div>
+            <h3 style="margin-top:12px;margin-bottom:8px;font-size:14px">Client → Proxy (Request)</h3>
+            <pre id="clientReq">// Not a real request — simulated
+GET /resource HTTP/1.1
+Host: example.com
+User-Agent: DemoProxy/1.0
+Accept: text/html
+X-Demo-Client: true
+</pre>
+
+            <h3 style="margin-top:12px;margin-bottom:8px;font-size:14px">Proxy steps</h3>
+            <div class="steps" id="proxySteps">
+              <div class="step">Waiting to start...</div>
+            </div>
+          </div>
+
+          <div>
+            <h3 style="margin-top:12px;margin-bottom:8px;font-size:14px">Proxy → Origin (Upstream)</h3>
+            <pre id="upstreamReq">// Simulated upstream request (what the proxy would forward)</pre>
+
+            <h3 style="margin-top:12px;margin-bottom:8px;font-size:14px">Origin → Proxy (Response)</h3>
+            <pre id="originResp">// Simulated origin response will appear here</pre>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+          <div>
+            <strong>Response preview</strong>
+            <div class="small">What the client would see after the proxy returns a response.</div>
+            <pre id="clientResp">No response yet.</pre>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin:0 0 8px 0">Annotated explanation</h3>
+        <div class="explain">
+          <ol>
+            <li><strong>Client constructs a request</strong> — the browser or app builds an HTTP request and sends it to the proxy (instead of directly to the origin).</li>
+            <li><strong>Proxy receives & processes</strong> — the proxy can inspect headers, modify the request, cache, or block it depending on rules.</li>
+            <li><strong>Proxy forwards upstream</strong> — the proxy issues a new request to the origin server (often with modified headers).</li>
+            <li><strong>Origin sends a response</strong> — the origin replies; the proxy may transform the response (e.g., rewrite links, decompress, filter).</li>
+            <li><strong>Proxy returns to client</strong> — the proxy sends the final response back to the client.</li>
+          </ol>
+
+          <p style="margin-top:8px">This demo shows all steps visually. It is intentionally <em>non-functional</em> to avoid any misuse.</p>
+        </div>
+      </div>
+
+      <footer>
+        <div><strong>For a school project?</strong> You can copy screenshots or use the code as a live demo. If you want, I can also create a short slide text explaining each step for a presentation.</div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // Elements
+    const urlIn = document.getElementById('url');
+    const latency = document.getElementById('latency');
+    const latencyVal = document.getElementById('latencyVal');
+    const statusSel = document.getElementById('status');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const currentStatus = document.getElementById('currentStatus');
+    const clientReq = document.getElementById('clientReq');
+    const upstreamReq = document.getElementById('upstreamReq');
+    const originResp = document.getElementById('originResp');
+    const clientResp = document.getElementById('clientResp');
+    const proxySteps = document.getElementById('proxySteps');
+
+    // Update latency label
+    latency.addEventListener('input', ()=> latencyVal.textContent = latency.value);
+
+    function showStep(text){
+      const el = document.createElement('div');
+      el.className = 'step';
+      el.textContent = text;
+      proxySteps.prepend(el);
+      // keep at most 6 steps visible
+      while(proxySteps.children.length > 6) proxySteps.removeChild(proxySteps.lastChild);
+    }
+
+    function resetUI(){
+      currentStatus.textContent = 'idle';
+      clientReq.textContent = `// Not a real request — simulated\nGET /resource HTTP/1.1\nHost: example.com\nUser-Agent: DemoProxy/1.0\nAccept: text/html\nX-Demo-Client: true`;
+      upstreamReq.textContent = '// Simulated upstream request (what the proxy would forward)';
+      originResp.textContent = '// Simulated origin response will appear here';
+      clientResp.textContent = 'No response yet.';
+      proxySteps.innerHTML = '<div class="step">Waiting to start...</div>';
+    }
+    resetUI();
+
+    fetchBtn.addEventListener('click', ()=> {
+      // Clear previous
+      proxySteps.innerHTML = '';
+      currentStatus.textContent = 'processing';
+      fetchBtn.disabled = true;
+
+      const target = urlIn.value || 'https://example.com/resource';
+      const simLatency = Number(latency.value) || 500;
+      const statusCode = Number(statusSel.value);
+
+      // Build simulated client request
+      try{
+        clientReq.textContent = `// Not a real request — simulated\nGET ${new URL(target, 'http://example.com').pathname} HTTP/1.1\nHost: ${new URL(target).host}\nUser-Agent: DemoProxy/1.0\nAccept: text/html\nX-Demo-Client: true\nX-Demo-Requested-At: ${new Date().toISOString()}`;
+      }catch(e){
+        clientReq.textContent = `// Invalid URL entered — using /resource`;
+      }
+
+      showStep('1) Client sends request to proxy.');
+
+      // small delay for realism
+      setTimeout(()=> {
+        showStep('2) Proxy receives request and applies policies (ACLs, caching checks).');
+
+        // Show what proxy would forward upstream
+        upstreamReq.textContent =
+`// Simulated upstream request (proxy -> origin)
+GET ${new URL(target, 'http://example.com').pathname} HTTP/1.1
+Host: ${new URL(target).host}
+User-Agent: Proxy/1.0 (on behalf of DemoClient)
+Accept: text/html
+X-Forwarded-For: 203.0.113.45
+X-Proxy-Processed: true
+X-Demo-Proxy-Request-At: ${new Date().toISOString()}`;
+
+        showStep('3) Proxy forwards modified request to origin server (simulated).');
+
+        // Simulate network latency before origin responds
+        setTimeout(()=> {
+          showStep('4) Origin responds to proxy.');
+
+          // Build simulated origin response
+          const body = `<!doctype html>\n<html><head><title>Example (simulated)</title></head>\n<body>\n<h1>Example.com — simulated response</h1>\n<p>This is a demo response generated by the simulator. Status: ${statusCode}</p>\n</body></html>`;
+
+          originResp.textContent =
+`HTTP/1.1 ${statusCode} ${statusText(statusCode)}\nContent-Type: text/html; charset=utf-8\nContent-Length: ${body.length}\nServer: example-sim/1.0\nDate: ${new Date().toUTCString()}\n\n${truncate(body, 800)}`;
+
+          showStep('5) Proxy optionally modifies or filters the response.');
+
+          // Final step: proxy returns to client
+          setTimeout(()=> {
+            clientResp.textContent =
+`HTTP/1.1 ${statusCode} ${statusText(statusCode)}\nContent-Type: text/html; charset=utf-8\nX-Served-By: Demo-Proxy/1.0\nContent-Length: ${body.length}\n\n${truncate(body, 1200)}`;
+
+            showStep('6) Proxy returns the final response to client. Done.');
+            currentStatus.textContent = 'complete';
+            fetchBtn.disabled = false;
+          }, 350);
+
+        }, simLatency);
+
+      }, 250);
+    });
+
+    resetBtn.addEventListener('click', resetUI);
+
+    function statusText(code){
+      const map = {200:'OK',301:'Moved Permanently',403:'Forbidden',404:'Not Found',500:'Internal Server Error'};
+      return map[code]||'OK';
+    }
+    function truncate(s, n){ return s.length > n ? s.slice(0,n) + '\n\n... [truncated]' : s; }
+  </script>
+</body>
+</html>
+# This is a basic workflow to help you get started with Actions
+
+name: CI
+
+# Controls when the workflow will run
+on:
+  # Triggers the workflow on push or pull request events but only for the "main" branch
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # This workflow contains a single job called "build"
+  build:
+    # The type of runner that the job will run on
+    runs-on: ubuntu-latest
+
+    # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - uses: actions/checkout@v4
+
+      # Runs a single command using the runners shell
+      - name: Run a one-line script
+        run: echo Hello, world!
+
+      # Runs a set of commands using the runners shell
+      - name: Run a multi-line script
+        run: |
+          echo Add other actions to build,
+          echo test, and deploy your project.
